@@ -4,6 +4,7 @@ import {
   ActivityIndicator, Alert, Platform, KeyboardAvoidingView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import * as WebBrowser from 'expo-web-browser';
 import { colors } from '@/constants/theme';
 import { supabase } from '@/lib/supabase';
 import { currentUser, guardedLoad } from '@/lib/session';
@@ -12,6 +13,13 @@ import { signOut } from '@/lib/auth';
 const ROLE_LABEL: Record<string, string> = {
   admin: 'Admin', safety_manager: 'Safety Manager', manager: 'Manager', employee: 'Employee',
 };
+
+// Apple 5.1.1 and Google Play expect the privacy policy and account deletion to be reachable in the app.
+const PRIVACY_URL = 'https://yardsafe.app/privacy';
+const DELETE_ACCOUNT_URL = 'https://yardsafe.app/delete-account';
+
+const openPage = (url: string) =>
+  WebBrowser.openBrowserAsync(url).catch(() => Alert.alert('Error', 'Could not open the page. Visit ' + url));
 
 const normalizePhone = (p: string) => {
   const d = p.replace(/\D/g, '');
@@ -138,6 +146,25 @@ export default function ProfileScreen() {
           </TouchableOpacity>
         </View>
 
+        {/* Account & privacy */}
+        <Text style={s.section}>ACCOUNT & PRIVACY</Text>
+        <View style={[s.card, s.linkCard]}>
+          <TouchableOpacity style={s.linkRow} onPress={() => openPage(PRIVACY_URL)}>
+            <Ionicons name="shield-checkmark-outline" size={18} color={colors.greenMd} />
+            <Text style={s.linkTxt}>Privacy Policy</Text>
+            <Ionicons name="open-outline" size={16} color={colors.muted} />
+          </TouchableOpacity>
+          <View style={s.divider} />
+          <TouchableOpacity style={s.linkRow} onPress={() => openPage(DELETE_ACCOUNT_URL)}>
+            <Ionicons name="trash-outline" size={18} color={colors.red} />
+            <View style={{ flex: 1 }}>
+              <Text style={[s.linkTxt, s.linkTxtInner]}>Delete My Account</Text>
+              <Text style={s.linkSub}>Ask your company admin, or email support@yardsafe.app</Text>
+            </View>
+            <Ionicons name="open-outline" size={16} color={colors.muted} />
+          </TouchableOpacity>
+        </View>
+
         <TouchableOpacity style={s.signOut} onPress={handleSignOut}>
           <Ionicons name="log-out-outline" size={18} color={colors.red} />
           <Text style={s.signOutTxt}>Sign Out</Text>
@@ -175,6 +202,13 @@ const s = StyleSheet.create({
   btn:        { backgroundColor: colors.greenDk, borderRadius: 8, paddingVertical: 13, alignItems: 'center', marginTop: 18 },
   btnTxt:     { color: colors.cream, fontWeight: '800', fontSize: 13, letterSpacing: 1 },
   dim:        { opacity: 0.5 },
+
+  linkCard:   { paddingVertical: 4 },
+  linkRow:    { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
+  linkTxt:    { flex: 1, fontSize: 15, fontWeight: '600', color: colors.text },
+  linkTxtInner: { flex: 0 },
+  linkSub:    { fontSize: 12, color: colors.muted, marginTop: 2 },
+  divider:    { height: 1, backgroundColor: colors.border },
 
   signOut:    { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 28, paddingVertical: 14, borderRadius: 8, borderWidth: 1, borderColor: colors.red },
   signOutTxt: { fontSize: 15, fontWeight: '600', color: colors.red },
