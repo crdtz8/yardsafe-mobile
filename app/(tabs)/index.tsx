@@ -8,6 +8,7 @@ import { supabase } from '@/lib/supabase';
 import { useRefreshOnFocus } from '@/lib/useRefreshOnFocus';
 import { currentUser, guardedLoad } from '@/lib/session';
 import { getProfile, getCompany, signOut } from '@/lib/auth';
+import { countOverdueAssignments } from '@/lib/overdue';
 import NotificationPermissionBanner from '@/components/NotificationPermissionBanner';
 
 type Profile = { name: string; role: string; company_id: string };
@@ -180,22 +181,18 @@ export default function DashboardScreen() {
     const now = new Date();
     const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 
-    // Overdue: trainings past due_date that have no completion record
-    // due_date lives on trainings table; check via training_assignments → trainings join
+    // Overdue training assignments, counted the same way as the website's
+    // dashboard (see lib/overdue.ts). Archived employees are left out.
     const loadOverdue = async (): Promise<number> => {
-      const { data: overdueData } = await supabase
-        .from('training_assignments')
-        .select('training_id, trainings!inner(due_date)')
-        .eq('company_id', cid)
-        .lt('trainings.due_date', today);
-      if (!overdueData || overdueData.length === 0) return 0;
-      const overdueIds = (overdueData as any[]).map(r => r.training_id);
-      const { count: completedOd } = await supabase
-        .from('training_completions')
-        .select('id', { count: 'exact', head: true })
-        .eq('company_id', cid)
-        .in('training_id', overdueIds);
-      return Math.max(0, overdueIds.length - (completedOd ?? 0));
+      const [tr, people] = await Promise.all([
+        supabase.from('trainings')
+          .select('id, due_date, training_assignments(user_id, due_date), training_completions(user_id)'),
+        supabase.from('profiles').select('id').eq('company_id', cid).eq('is_active', true),
+      ]);
+      if (tr.error) throw tr.error;
+      if (people.error) throw people.error;
+      const current = new Set((people.data ?? []).map((p: any) => p.id as string));
+      return countOverdueAssignments(tr.data as any, current);
     };
 
     // Everything below needs only the profile, so it all runs at once
@@ -209,7 +206,7 @@ export default function DashboardScreen() {
         .select('id', { count: 'exact', head: true })
         .eq('company_id', cid)
         .is('archived_at', null),
-      loadOverdue().catch(() => 0),
+      loadOverdue().catch(() => null),   // null = could not count; keep the number on screen
       Promise.all(roleTiles.map(async (t) => {
         const n = await t.count(cid, user.id).catch(() => 0);
         return [t.id, n] as [string, number];
@@ -220,7 +217,7 @@ export default function DashboardScreen() {
     const mods: string[] = (company as any)?.enabled_modules ?? [];
     setModules(mods);
     setEmpCount(ec ?? 0);
-    setOverdue(overdueCount);
+    if (overdueCount !== null) setOverdue(overdueCount);
     setCounts(Object.fromEntries(results));
     setLoading(false);
     setRefreshing(false);
