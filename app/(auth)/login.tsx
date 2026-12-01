@@ -226,6 +226,10 @@ export default function LoginScreen() {
           )}
         </View>
 
+        <Text style={styles.firstTime}>
+          First time here? Sign in with the password your manager gave you. You will be asked to choose your own.
+        </Text>
+
         <TouchableOpacity style={styles.linkRow} onPress={handleStartTrial}>
           <Text style={styles.linkText}>New to YardSafe? <Text style={styles.linkBold}>Start a free trial →</Text></Text>
         </TouchableOpacity>
@@ -276,6 +280,8 @@ const styles = StyleSheet.create({
 
   btn:     { backgroundColor: colors.greenDk, borderRadius: 8, paddingVertical: 14, alignItems: 'center', marginTop: 4 },
   btnText: { color: colors.cream, fontWeight: '800', fontSize: 14, letterSpacing: 1.5 },
+
+  firstTime: { fontSize: 13, lineHeight: 19, color: colors.muted, textAlign: 'center', paddingHorizontal: 12, marginBottom: 6 },
 
   linkRow:  { alignItems: 'center', marginTop: 12 },
   linkText: { fontSize: 13, color: colors.muted },

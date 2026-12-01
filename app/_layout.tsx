@@ -5,12 +5,16 @@ import * as Notifications from 'expo-notifications';
 import { Session } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
 import { registerForPush } from '@/lib/push';
+import { passwordGate, loadMustChangePassword, gateRoute } from '@/lib/passwordGate';
 
 export default function RootLayout() {
   const [session, setSession] = useState<Session | null>(null);
   const [ready,   setReady]   = useState(false);
+  // null = still checking, true = must choose their own password first
+  const [mustChangePassword, setMustChangePassword] = useState<boolean | null>(passwordGate.get());
   const router   = useRouter();
   const segments = useSegments();
+  const userId   = session?.user?.id ?? null;
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -32,12 +36,28 @@ export default function RootLayout() {
     return () => { subscription.unsubscribe(); responseSub.remove(); };
   }, []);
 
+  // Was this person's password set for them? Checked once per sign-in (keyed
+  // on the user id, so renewing the login or saving the new password does not
+  // re-check and race with the change-password screen).
+  useEffect(() => passwordGate.subscribe(setMustChangePassword), []);
+  useEffect(() => {
+    passwordGate.set(null);
+    if (!userId) return;
+    let cancelled = false;
+    loadMustChangePassword(userId).then(v => { if (!cancelled) passwordGate.set(v); });
+    return () => { cancelled = true; };
+  }, [userId]);
+
   useEffect(() => {
     if (!ready) return;
-    const inAuth = segments[0] === '(auth)';
-    if (!session && !inAuth) router.replace('/(auth)/login');
-    if (session  &&  inAuth) router.replace('/(tabs)');
-  }, [session, ready, segments]);
+    const to = gateRoute({
+      signedIn:         !!session,
+      mustChange:       mustChangePassword,
+      inAuth:           segments[0] === '(auth)',
+      onChangePassword: (segments[0] as string) === 'change-password',
+    });
+    if (to) router.replace(to as any);
+  }, [session, ready, segments, mustChangePassword]);
 
   return (
     <>
