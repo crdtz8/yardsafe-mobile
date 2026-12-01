@@ -23,3 +23,7 @@ web-build/
 
 expo-env.d.ts
 # @end expo-cli
+# Native folders are generated from app.json by EAS (prebuild). Never commit them,
+# or EAS builds from stale native code and app.json changes stop applying.
+/android
+/ios
