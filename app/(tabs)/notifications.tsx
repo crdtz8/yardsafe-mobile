@@ -23,6 +23,7 @@ type NotifType =
 type NotifRow = {
   id: string;
   recipient_id: string;
+  subject?: string | null;   // custom messages only
   message: string | null;
   type: string | null;
   sent_at: string | null;
@@ -115,7 +116,7 @@ const TYPE_LABEL: Record<string, string> = {
 };
 
 const getLabel = (item: NotifRow): string =>
-  item.message || TYPE_LABEL[item.type ?? 'system'] || 'Notification';
+  item.subject || item.message || TYPE_LABEL[item.type ?? 'system'] || 'Notification';
 
 // ─── Main Screen ──────────────────────────────────────────────────────────────
 
@@ -157,15 +158,19 @@ export default function NotificationsScreen() {
       const user = await currentUser();
       if (!user) { setLoading(false); setRefreshing(false); return; }
 
-      const { data, error } = await supabase
+      const fetchRows = (columns: string) => supabase
         .from('notification_log')
-        .select('id, recipient_id, type, message, sent_at, read')
+        .select(columns)
         .eq('recipient_id', user.id)
         .order('sent_at', { ascending: false })
         .limit(100);
 
+      // `subject` was added to the database later; if it is not there yet, load without it.
+      let { data, error } = await fetchRows('id, recipient_id, type, subject, message, sent_at, read');
+      if (error) ({ data, error } = await fetchRows('id, recipient_id, type, message, sent_at, read'));
+
       if (error) throw error;
-      setItems((data as NotifRow[]) ?? []);
+      setItems((data as unknown as NotifRow[]) ?? []);
       loadedOnce.current = true;
     } catch (err: any) {
       if (!loadedOnce.current) Alert.alert('Error', err?.message ?? 'Failed to load notifications.');
