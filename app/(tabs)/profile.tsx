@@ -9,6 +9,7 @@ import { colors } from '@/constants/theme';
 import { supabase } from '@/lib/supabase';
 import { currentUser, guardedLoad } from '@/lib/session';
 import { signOut } from '@/lib/auth';
+import NotificationSettings from '@/components/NotificationSettings';
 
 const ROLE_LABEL: Record<string, string> = {
   admin: 'Admin', safety_manager: 'Safety Manager', manager: 'Manager', employee: 'Employee',
@@ -145,6 +146,8 @@ export default function ProfileScreen() {
             <Text style={s.btnTxt}>{savingPw ? 'UPDATING…' : 'UPDATE PASSWORD'}</Text>
           </TouchableOpacity>
         </View>
+
+        <NotificationSettings />
 
         {/* Account & privacy */}
         <Text style={s.section}>ACCOUNT & PRIVACY</Text>
