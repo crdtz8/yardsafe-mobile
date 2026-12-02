@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { unregisterPush } from './push';
 
 export async function signIn(email: string, password: string) {
   const { data, error } = await supabase.auth.signInWithPassword({ email, password });
@@ -6,6 +7,8 @@ export async function signIn(email: string, password: string) {
 }
 
 export async function signOut() {
+  // First stop this phone receiving this person's notifications.
+  await unregisterPush();
   const { error } = await supabase.auth.signOut();
   return { error };
 }

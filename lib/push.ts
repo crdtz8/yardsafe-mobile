@@ -19,6 +19,9 @@ Notifications.setNotificationHandler({
   }),
 });
 
+// This phone's push address, remembered so sign-out can remove it.
+let lastToken: string | null = null;
+
 export async function registerForPush(): Promise<void> {
   // Push tokens only exist on physical devices, never simulators.
   if (!Device.isDevice) return;
@@ -54,8 +57,36 @@ export async function registerForPush(): Promise<void> {
     return; // e.g. no APNs entitlement yet in a dev build — fail quietly
   }
 
-  await supabase.from('device_push_tokens').upsert(
-    { user_id: user.id, token, platform: Platform.OS, updated_at: new Date().toISOString() },
-    { onConflict: 'token' },
-  );
+  lastToken = token;
+
+  // A phone has one push address. Hand it to whoever is signed in now, even if
+  // another account used this phone before (database function, migration 073).
+  const { error } = await supabase.rpc('register_push_token', { p_token: token, p_platform: Platform.OS });
+  if (error) {
+    // The function is not in the database yet: fall back to the old way, which
+    // works when this phone has only ever had one account.
+    await supabase.from('device_push_tokens').upsert(
+      { user_id: user.id, token, platform: Platform.OS, updated_at: new Date().toISOString() },
+      { onConflict: 'token' },
+    );
+  }
+}
+
+/**
+ * Stop sending this phone the signed-in person's notifications. Call BEFORE
+ * signing out (it needs their login to remove their own registration).
+ * Never throws and never takes long: signing out must always work.
+ */
+export async function unregisterPush(): Promise<void> {
+  const token = lastToken;
+  if (!token) return;
+  lastToken = null;
+  try {
+    await Promise.race([
+      supabase.from('device_push_tokens').delete().eq('token', token),
+      new Promise(resolve => setTimeout(resolve, 3000)),
+    ]);
+  } catch {
+    /* best effort */
+  }
 }

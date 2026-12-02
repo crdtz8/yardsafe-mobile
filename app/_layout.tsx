@@ -62,7 +62,10 @@ export default function RootLayout() {
   return (
     <>
       <StatusBar style="light" />
-      <Stack screenOptions={{ headerShown: false }} />
+      {/* No slide animation between sign-in, the password screen and the app:
+          those switches are jumps, and an unfinished animation here can leave
+          the iPhone back button unresponsive (see app/(tabs)/_layout.tsx). */}
+      <Stack screenOptions={{ headerShown: false, animation: 'none' }} />
     </>
   );
 }
